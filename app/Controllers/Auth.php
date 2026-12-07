@@ -120,18 +120,27 @@ if ($db->tableExists('assessment_applications')) {
 
                 if ($application) {
 
-                    $data['applicationStatus'] =
-                        $application['status'] ?? 'Submitted';
+    $data['applicationStatus'] =
+        $application['status'] ?? 'Submitted';
 
-                    $data['evaluationStatus'] =
-                        $application['status'] ?? 'Pending';
+    $data['evaluationStatus'] =
+        $application['status'] ?? 'Pending';
 
-                    $data['workflowStage'] = 4;
+    $data['workflowStage'] = 4;
 
-                    $data['verificationStatus'] =
-                        ($application['status'] ?? '') === 'Certified'
-                            ? 'Verified'
-                            : 'Pending';
+    // Fetch certificate and evaluation details
+    $evaluation = $db->table('evaluations')
+        ->where('application_id', $application['id'])
+        ->orderBy('id', 'DESC')
+        ->get()
+        ->getRowArray();
+
+    // Verification status depends on actual certificate issuance
+    $data['verificationStatus'] = (
+        !empty($evaluation['verification_id']) &&
+        !empty($evaluation['certificate_issued_at']) &&
+        !empty($evaluation['certificate_path'])
+                   ) ? 'Verified' : 'Pending';
                 }
             }
         }
@@ -578,7 +587,7 @@ public function certificateVerification()
             return redirect()->to(base_url('login'));
         }
 
-        return view('admin/dashboard');
+       return view('admin/dashboard', $this->userData());
     }
 
     // =========================
@@ -622,15 +631,39 @@ public function certificateVerification()
     // =========================
 
     private function getStepStatus(): array
-    {
-        $session = session();
+{
+    $session = session();
 
-        return $session->get('wizard_steps') ?? [
-            'profile' => 'active',
-            'documents' => 'locked',
-            'apply' => 'locked',
-        ];
+    $steps = $session->get('wizard_steps') ?? [
+        'profile' => 'active',
+        'documents' => 'locked',
+        'apply' => 'locked',
+    ];
+
+    $userId = $session->get('user_id');
+
+    if ($userId) {
+
+        $companyModel = new \App\Models\CompanyModel();
+
+        $company = $companyModel
+            ->where('user_id', $userId)
+            ->first();
+
+        // Existing company profile means profile step is complete
+        if ($company) {
+
+            $steps['profile'] = 'completed';
+
+            // Unlock documents without disturbing completed steps
+            if (($steps['documents'] ?? 'locked') === 'locked') {
+                $steps['documents'] = 'active';
+            }
+        }
     }
+
+    return $steps;
+}
 
     private function setStepComplete(string $step): void
     {

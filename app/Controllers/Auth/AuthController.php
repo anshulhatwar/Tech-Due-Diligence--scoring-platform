@@ -46,12 +46,42 @@ class AuthController extends BaseController
             'created_at' => date('Y-m-d H:i:s')
         ];
 
-        $userModel->insert($data);
+       $inserted = $userModel->insert($data);
 
-        return $this->response->setJSON([
-            'status' => true,
-            'message' => 'Registration successful'
-        ]);
+$emailSent = false;
+
+if ($inserted) {
+    try {
+        $email = \Config\Services::email();
+
+        $email->setTo($data['Email']);
+        $email->setSubject('Welcome to Credence');
+
+       $email->setMessage(view('emails/template', [
+    'title' => 'Welcome to Credence!',
+    'preheader' => 'Your company account has been successfully registered.',
+    'greeting' => 'Hello ' . $data['Name'] . ',',
+    'message' => 'Congratulations! Your company account has been successfully registered. You can now log in to Credence and complete your company profile.',
+    'details' => [
+        'Account Status' => 'Registered',
+        'Platform' => 'Credence'
+    ],
+    'actionUrl' => base_url('login'),
+    'actionLabel' => 'Login to Credence',
+    'footerNote' => 'We are glad to have you onboard. Start your technology due-diligence journey with Credence.'
+]));
+
+        $emailSent = $email->send();
+    } catch (\Throwable $e) {
+        log_message('error', 'Welcome email failed: ' . $e->getMessage());
+    }
+}
+
+return $this->response->setJSON([
+    'status' => true,
+    'message' => 'Registration successful',
+    'email_sent' => $emailSent
+]);
     }
 
 

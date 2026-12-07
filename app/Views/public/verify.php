@@ -9,6 +9,74 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="<?= base_url('css/style.css') ?>">
+    <style>
+    body {
+        margin: 0;
+        background: #f4f7fb;
+        font-family: 'Inter', sans-serif;
+    }
+
+    .home-navbar {
+        width: 100%;
+        min-height: 76px;
+        padding: 12px 5%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #12617a;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.10);
+        box-sizing: border-box;
+    }
+
+    .home-navbar .brand-logo {
+        display: flex;
+        align-items: center;
+        text-decoration: none;
+    }
+
+    .home-navbar .brand-logo img {
+        height: 48px;
+        width: auto;
+        display: block;
+    }
+
+    .home-nav-links {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .home-nav-links a {
+        color: #ffffff;
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 10px 18px;
+        border-radius: 6px;
+        transition: background 0.2s ease;
+    }
+
+    .home-nav-links a:hover,
+    .home-nav-links a.active {
+        background: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+    }
+
+    @media (max-width: 600px) {
+        .home-navbar {
+            padding: 12px 16px;
+        }
+
+        .home-nav-links {
+            gap: 4px;
+        }
+
+        .home-nav-links a {
+            padding: 9px 12px;
+            font-size: 13px;
+        }
+    }
+</style>
 </head>
 
 <body>

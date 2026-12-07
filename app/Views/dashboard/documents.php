@@ -36,20 +36,19 @@
             </div>
         </a>
 
-        <div class="nav-controls">
+               <div class="nav-controls">
+
             <div class="nav-user-info">
-                <div class="nav-user-avatar" id="nav-user-avatar">CR</div>
-                <span id="nav-user-name">Credence User</span>
+                <div class="nav-user-avatar">
+                    <?= esc($userInitials ?? 'U') ?>
+                </div>
+                <span><?= esc($userName ?? 'User') ?></span>
             </div>
 
             <button class="nav-logout-btn" id="btn-logout" type="button">
                 Logout
             </button>
-      <div class="nav-controls">
-        <!-- User Info -->
-        <div class="nav-user-info">
-          <div class="nav-user-avatar"><?= esc($userInitials ?? 'U') ?></div>
-<span><?= esc($userName ?? 'User') ?></span>
+
         </div>
 
     </header>
@@ -296,31 +295,98 @@
     });
 
     // Render documents safely
-    function renderDocuments(documents) {
-        docsContainer.replaceChildren();
+function renderDocuments(documents) {
+    docsContainer.replaceChildren();
 
-        docsCount.textContent = documents.length;
-        emptyState.style.display = documents.length === 0 ? 'block' : 'none';
-        completeBanner.style.display = documents.length >= 3 ? 'flex' : 'none';
+    docsCount.textContent = documents.length;
+    emptyState.style.display = documents.length === 0 ? 'block' : 'none';
+    completeBanner.style.display = documents.length >= 3 ? 'flex' : 'none';
 
-        documents.forEach((doc) => {
-            const card = document.createElement('div');
-            card.className = 'document-item card';
-            card.style.marginBottom = '12px';
+    documents.forEach((doc) => {
+        const card = document.createElement('div');
+        card.className = 'document-item card';
+        card.style.marginBottom = '12px';
 
-            const title = document.createElement('h4');
-            title.textContent = doc.document_name || 'Untitled Document';
+        const title = document.createElement('h4');
+        title.textContent = doc.document_name || 'Untitled Document';
 
-            const category = document.createElement('p');
-            category.textContent = 'Category: ' + (doc.document_type || 'Other');
+        const category = document.createElement('p');
+        category.textContent = 'Category: ' + (doc.document_type || 'Other');
 
-            const status = document.createElement('p');
-            status.textContent = 'Status: ' + (doc.status || 'Pending');
+        const status = document.createElement('p');
+        status.textContent = 'Status: ' + (doc.status || 'Pending');
 
-            card.append(title, category, status);
-            docsContainer.appendChild(card);
+        // Action buttons
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '10px';
+        actions.style.marginTop = '12px';
+
+        // View button
+        const viewButton = document.createElement('button');
+        viewButton.type = 'button';
+        viewButton.textContent = 'View';
+        viewButton.className = 'btn btn-primary';
+
+        viewButton.addEventListener('click', () => {
+            window.open(
+                '<?= site_url('documents/view') ?>/' + encodeURIComponent(doc.id),
+                '_blank'
+            );
         });
-    }
+
+        // Delete button
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.textContent = 'Delete';
+        deleteButton.className = 'btn btn-danger';
+
+        deleteButton.addEventListener('click', async () => {
+            if (!confirm('Are you sure you want to delete this document?')) {
+                return;
+            }
+
+            deleteButton.disabled = true;
+            deleteButton.textContent = 'Deleting...';
+
+            try {
+                const response = await fetch(
+                    documentsUrl + '/' + encodeURIComponent(doc.id),
+                    {
+                        method: 'DELETE',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || result.status === false) {
+                    alert(result.message || 'Document deletion failed.');
+                    deleteButton.disabled = false;
+                    deleteButton.textContent = 'Delete';
+                    return;
+                }
+
+                uploadMessage.textContent = 'Document deleted successfully.';
+
+                await loadDocuments();
+
+            } catch (error) {
+                console.error('Delete document error:', error);
+                alert('Unable to connect to the server.');
+                deleteButton.disabled = false;
+                deleteButton.textContent = 'Delete';
+            }
+        });
+
+        actions.append(viewButton, deleteButton);
+        card.append(title, category, status, actions);
+        docsContainer.appendChild(card);
+    });
+}
 
     // Load documents from backend
     async function loadDocuments() {

@@ -21,118 +21,117 @@ class PaymentController extends Controller
     // 1. CREATE RAZORPAY ORDER
     // =====================================
 
-    public function createOrder()
-    {
-        if (
-            !session()->get('logged_in') ||
-            session()->get('role') !== 'Company'
-        ) {
-            return $this->response
-                ->setStatusCode(401)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Please login as Company.'
-                ]);
-        }
+  public function createOrder()
+{
+    if (
+        !session()->get('logged_in') ||
+        session()->get('role') !== 'Company'
+    ) {
+        return $this->response
+            ->setStatusCode(401)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Please login as Company.'
+            ]);
+    }
 
-        $data = $this->request->getJSON(true);
+    $data = $this->request->getJSON(true);
+    $applicationId = $data['application_id'] ?? null;
 
-        $applicationId = $data['application_id'] ?? null;
+    if (!$applicationId) {
+        return $this->response
+            ->setStatusCode(400)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Application ID is required.'
+            ]);
+    }
 
-        if (!$applicationId) {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Application ID is required.'
-                ]);
-        }
+    if (!$this->keyId || !$this->keySecret) {
+        return $this->response
+            ->setStatusCode(500)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Razorpay keys are not configured.'
+            ]);
+    }
 
-        if (!$this->keyId || !$this->keySecret) {
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Razorpay keys are not configured.'
-                ]);
-        }
+    $db = \Config\Database::connect();
 
-        $db = \Config\Database::connect();
+    $application = $db->table('assessment_applications')
+        ->where('id', $applicationId)
+        ->where('user_id', session()->get('user_id'))
+        ->get()
+        ->getRowArray();
 
-        // Check application ownership
-        $application = $db->table('assessment_applications')
+    if (!$application) {
+        return $this->response
+            ->setStatusCode(404)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Application not found.'
+            ]);
+    }
+
+    if ($application['payment_status'] === 'Paid') {
+        return $this->response->setJSON([
+            'status' => false,
+            'message' => 'Payment is already completed.'
+        ]);
+    }
+
+    try {
+        $api = new Api($this->keyId, $this->keySecret);
+
+        $order = $api->order->create([
+            'receipt' => $application['application_number'],
+            'amount' => $this->amount,
+            'currency' => 'INR',
+            'notes' => [
+                'application_id' => $applicationId
+            ]
+        ]);
+
+        $updated = $db->table('assessment_applications')
             ->where('id', $applicationId)
             ->where('user_id', session()->get('user_id'))
-            ->get()
-            ->getRowArray();
+            ->update([
+                'razorpay_order_id' => $order['id'],
+                'payment_amount' => 4999.00,
+                'payment_currency' => 'INR',
+                'payment_status' => 'Pending'
+            ]);
 
-        if (!$application) {
-            return $this->response
-                ->setStatusCode(404)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Application not found.'
-                ]);
-        }
-
-        // Check existing payment
-        if ($application['payment_status'] === 'Paid') {
-            return $this->response
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Payment is already completed.'
-                ]);
-        }
-
-        try {
-
-            $api = new Api(
-                $this->keyId,
-                $this->keySecret
+        if (!$updated) {
+            throw new \RuntimeException(
+                'Unable to save Razorpay order details.'
             );
-
-            // Create Razorpay order
-            $order = $api->order->create([
-                'receipt' => $application['application_number'],
-                'amount' => $this->amount,
-                'currency' => 'INR',
-                'notes' => [
-                    'application_id' => $applicationId
-                ]
-            ]);
-
-            // Save order details
-            $db->table('assessment_applications')
-                ->where('id', $applicationId)
-                ->update([
-                    'razorpay_order_id' => $order['id'],
-                    'payment_amount' => 4999.00,
-                    'payment_currency' => 'INR',
-                    'payment_status' => 'Pending'
-                ]);
-
-            return $this->response->setJSON([
-                'status' => true,
-                'message' => 'Payment order created successfully.',
-                'key_id' => $this->keyId,
-                'order_id' => $order['id'],
-                'amount' => $this->amount,
-                'currency' => 'INR',
-                'application_id' => $applicationId
-            ]);
-
-        } catch (\Throwable $e) {
-
-            log_message('error', 'Razorpay Order Error: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Unable to create payment order.'
-                ]);
         }
+
+        return $this->response->setJSON([
+            'status' => true,
+            'key_id' => $this->keyId,
+            'order_id' => $order['id'],
+            'amount' => $order['amount'],
+            'currency' => $order['currency'],
+            'application_id' => $applicationId
+        ]);
+
+    } catch (\Throwable $e) {
+
+        log_message(
+            'error',
+            'Razorpay Order Error: ' . $e->getMessage()
+        );
+
+        return $this->response
+            ->setStatusCode(500)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Unable to create payment order.'
+            ]);
     }
+}
 
 
     // =====================================
@@ -288,6 +287,56 @@ class PaymentController extends Controller
                     'status' => false,
                     'message' => 'Payment status could not be updated.'
                 ]);
+        }
+                if (!$updatedApplication ||
+            $updatedApplication['payment_status'] !== 'Paid'
+        ) {
+            return $this->response
+                ->setStatusCode(409)
+                ->setJSON([
+                    'status' => false,
+                    'message' => 'Payment status could not be updated.'
+                ]);
+        }
+                // Send payment confirmation email after successful verification
+        try {
+            $companyUser = $db->table('users')
+                ->select('Name, Email')
+                ->where('ID', $application['user_id'])
+                ->get()
+                ->getRowArray();
+
+            if ($companyUser && !empty($companyUser['Email'])) {
+
+                $email = \Config\Services::email();
+
+                $email->setTo($companyUser['Email']);
+                $email->setSubject('Payment Successful - Credence');
+
+                $email->setMessage(view('emails/template', [
+    'title' => 'Payment Successful!',
+    'preheader' => 'Your Credence assessment payment has been verified.',
+    'greeting' => 'Hello ' . $companyUser['Name'] . ',',
+    'message' => 'Your Credence assessment payment has been successfully verified. Your application is now marked as Paid.',
+    'details' => [
+        'Application Number' => $application['application_number'],
+        'Application ID' => $applicationId,
+        'Amount Paid' => '₹4,999',
+        'Payment ID' => $paymentId,
+        'Payment Status' => 'Paid'
+    ],
+    'actionUrl' => base_url('dashboard'),
+    'actionLabel' => 'View Dashboard',
+    'footerNote' => 'Thank you for choosing Credence. You can track your assessment progress from your company dashboard.'
+]));
+
+                if (!$email->send()) {
+                    log_message('error', 'Payment confirmation email failed: ' . $email->printDebugger(['headers']));
+                }
+            }
+
+        } catch (\Throwable $e) {
+            log_message('error', 'Payment email error: ' . $e->getMessage());
         }
 
         return $this->response->setJSON([

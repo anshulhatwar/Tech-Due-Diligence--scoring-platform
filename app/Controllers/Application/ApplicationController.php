@@ -206,6 +206,11 @@ class ApplicationController extends BaseController
         a.assessment_type,
         a.status,
         a.payment_status,
+        a.payment_amount,
+        a.payment_currency,
+        a.razorpay_order_id,
+        a.razorpay_payment_id,
+        a.paid_at,
         a.created_at,
         c.name AS company_name,
         aa.assigned_evaluator_name AS assigned_evaluator,
@@ -234,6 +239,13 @@ $revenueData = $db->table('assessment_applications')
     ->getRowArray();
 
 $totalRevenue = (float) ($revenueData['total_revenue'] ?? 0);
+$totalPaid = $db->table('assessment_applications')
+    ->where('payment_status', 'Paid')
+    ->countAllResults();
+
+$totalPending = $db->table('assessment_applications')
+    ->where('payment_status', 'Pending')
+    ->countAllResults();
     $underReview = 0;
 
     foreach ($applications as $application) {
@@ -249,12 +261,15 @@ $totalRevenue = (float) ($revenueData['total_revenue'] ?? 0);
     }
 
     return $this->response->setJSON([
-        'status' => true,
-        'total' => count($applications),
-        'under_review' => $underReview,
-        'total_revenue' => $totalRevenue,
-        'applications' => $applications
-    ]);
+    'status' => true,
+    'total' => count($applications),
+    'under_review' => $underReview,
+    'total_revenue' => $totalRevenue,
+    'total_paid' => $totalPaid,
+    'total_pending' => $totalPending,
+    'applications' => $applications,
+    'payment_history' => $applications
+]);
 }
 
 
@@ -385,6 +400,8 @@ public function assignEvaluator()
         'status' => 'Assigned',
         'assigned_at' => date('Y-m-d H:i:s')
     ];
+    $shouldNotify = !$existing ||
+    (($existing['assigned_evaluator_name'] ?? '') !== $evaluatorName);
 
     if ($existing) {
         $saved = $assignmentModel->update(
@@ -404,6 +421,42 @@ public function assignEvaluator()
                 'errors' => $assignmentModel->errors()
             ]);
     }
+    // Send evaluator assignment notification
+try {
+    $companyUser = $db->table('users')
+        ->where('ID', $application['user_id'])
+        ->get()
+        ->getRowArray();
+
+    if ($shouldNotify && $companyUser && !empty($companyUser['Email'])) {
+        $email = \Config\Services::email();
+
+        $email->setTo($companyUser['Email']);
+        $email->setSubject('Evaluator Assigned - Credence');
+
+        $email->setMessage(view('emails/template', [
+    'title' => 'Evaluator Assigned Successfully',
+    'preheader' => 'A team member has been assigned to your Credence assessment.',
+    'greeting' => 'Hello ' . $companyUser['Name'] . ',',
+    'message' => 'A Credence team member has been successfully assigned to your assessment. You can check the assignment details below.',
+    'details' => [
+        'Application Number' => $application['application_number'],
+        'Assigned Team Member' => $evaluatorName,
+        'Assignment Status' => 'Assigned'
+    ],
+    'actionUrl' => base_url('dashboard'),
+    'actionLabel' => 'View Dashboard',
+    'footerNote' => 'Our team will proceed with the assessment process. Thank you for choosing Credence.'
+]));
+
+        if (!$email->send()) {
+            log_message('error', 'Assignment email failed: '
+                . $email->printDebugger(['headers']));
+        }
+    }
+} catch (\Throwable $e) {
+    log_message('error', 'Assignment email error: ' . $e->getMessage());
+}
 
     return $this->response->setJSON([
         'status' => true,
@@ -475,90 +528,94 @@ public function assignEvaluator()
             'applications' => $applications
         ]);
     }
-        // Get Startup Dashboard Status
-    public function startupStatus()
-    {
-        $session = session();
+       // Get Startup Dashboard Status
+public function startupStatus()
+{
+    $session = session();
 
-        if (!$session->get('logged_in')) {
-            return $this->response
-                ->setStatusCode(401)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Please login first.'
-                ]);
-        }
+    if (!$session->get('logged_in')) {
+        return $this->response
+            ->setStatusCode(401)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Please login first.'
+            ]);
+    }
 
-        if ($session->get('role') !== 'Company') {
-            return $this->response
-                ->setStatusCode(403)
-                ->setJSON([
-                    'status' => false,
-                    'message' => 'Company access required.'
-                ]);
-        }
+    if ($session->get('role') !== 'Company') {
+        return $this->response
+            ->setStatusCode(403)
+            ->setJSON([
+                'status' => false,
+                'message' => 'Company access required.'
+            ]);
+    }
 
-        $userId = (int) $session->get('user_id');
+    $userId = (int) $session->get('user_id');
 
-        $db = \Config\Database::connect();
+    $db = \Config\Database::connect();
 
-        $applications = $db->table('assessment_applications a')
-    ->select('
-        a.id,
-        a.company_id,
-        a.application_number,
-        a.assessment_type,
-        a.status,
-        a.payment_status,
-        a.created_at,
-        c.name AS company_name,
-        aa.assigned_evaluator_name AS assigned_evaluator,
-        aa.status AS assignment_status,
-        e.total_score AS overall_score,
-        e.status AS evaluation_status
-    ')
-    ->join('companies c', 'c.id = a.company_id', 'left')
-    ->join(
-        'application_assignments aa',
-        'aa.application_id = a.id',
-        'left'
-    )
-    ->join('evaluations e', 'e.application_id = a.id', 'left')
-    ->orderBy('a.created_at', 'DESC')
-    ->get()
-    ->getResultArray();
+    $applications = $db->table('assessment_applications a')
+        ->select('
+            a.id,
+            a.company_id,
+            a.application_number,
+            a.assessment_type,
+            a.status AS application_status,
+            a.payment_status,
+            a.created_at,
+            c.name AS company_name,
+            aa.assigned_evaluator_name AS assigned_evaluator,
+            aa.status AS assignment_status,
+            e.total_score AS final_score,
+            e.status AS evaluation_status,
+            e.verification_id,
+            e.certificate_issued_at,
+            e.certificate_path
+        ')
+        ->join('companies c', 'c.id = a.company_id', 'left')
+        ->join(
+            'application_assignments aa',
+            'aa.application_id = a.id',
+            'left'
+        )
+        ->join('evaluations e', 'e.application_id = a.id', 'left')
+        ->where('a.user_id', $userId)
+        ->orderBy('a.created_at', 'DESC')
+        ->get()
+        ->getResultArray();
 
-        foreach ($applications as &$application) {
+    foreach ($applications as &$application) {
 
-            $application['approved'] =
-                ($application['evaluation_status'] === 'Approved');
+        $application['approved'] =
+            ($application['evaluation_status'] === 'Approved');
 
-            $application['certificate_download_url'] =
-                !empty($application['verification_id'])
+        $application['certificate_download_url'] =
+            !empty($application['verification_id'])
                 ? base_url(
                     'api/certificate/download/' .
                     $application['verification_id']
                 )
                 : null;
 
-            $application['verification_url'] =
-                !empty($application['verification_id'])
+        $application['verification_url'] =
+            !empty($application['verification_id'])
                 ? base_url(
                     'verify?id=' .
                     $application['verification_id']
                 )
                 : null;
-        }
-
-        unset($application);
-
-        return $this->response->setJSON([
-            'status' => true,
-            'total_applications' => count($applications),
-            'latest_application' => $applications[0] ?? null,
-            'applications' => $applications
-        ]);
     }
+
+    unset($application);
+
+    return $this->response->setJSON([
+        'status' => true,
+        'total_applications' => count($applications),
+        'latest_application' => $applications[0] ?? null,
+        'applications' => $applications
+    ]);
+}
         // Public Verified Companies Directory
     public function verifiedDirectory()
     {

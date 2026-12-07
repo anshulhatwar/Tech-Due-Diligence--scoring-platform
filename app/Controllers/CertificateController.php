@@ -62,6 +62,9 @@ class CertificateController extends Controller
             return redirect()->back()
                 ->with('error', 'Approved certificate not found.');
         }
+        $shouldSendCertificateEmail = empty(
+    $certificate['certificate_issued_at']
+);
 
         // Check payment status
         if (
@@ -292,6 +295,49 @@ class CertificateController extends Controller
                 'certificate_path' =>
                     'uploads/certificates/certificate_' . $safeId . '.pdf'
             ]);
+                    // Send certificate generated email
+        try {
+            $company = $db->table('assessment_applications a')
+                ->select('u.Name, u.Email, a.application_number')
+                ->join('users u', 'u.ID = a.user_id')
+                ->join('evaluations e', 'e.application_id = a.id')
+                ->where('e.verification_id', $verificationId)
+                ->get()
+                ->getRowArray();
+
+            if (
+    $shouldSendCertificateEmail &&
+    $company &&
+    !empty($company['Email'])
+) {
+                $email = \Config\Services::email();
+
+                $email->setTo($company['Email']);
+                $email->setSubject('Your Credence Certificate is Generated');
+
+                $email->setMessage(view('emails/template', [
+    'title' => 'Certificate Generated Successfully!',
+    'preheader' => 'Your Credence assessment certificate is ready.',
+    'greeting' => 'Hello ' . $company['Name'] . ',',
+    'message' => 'Your Credence assessment certificate has been generated successfully. You can log in to your dashboard to download the certificate PDF.',
+    'details' => [
+        'Company' => $company['Name'],
+        'Application Number' => $company['application_number'],
+        'Verification ID' => $verificationId,
+        'Assessment Score' => number_format((float) $certificate['total_score'], 2) . ' / 100'
+    ],
+    'actionUrl' => base_url('dashboard'),
+    'actionLabel' => 'Download Certificate',
+    'footerNote' => 'Your certificate is now available in your Credence company dashboard. Thank you for completing the assessment process.'
+]));
+
+                if (!$email->send()) {
+                    log_message('error', 'Certificate email failed: ' . $email->printDebugger(['headers']));
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Certificate email error: ' . $e->getMessage());
+        }
 
         // Download generated certificate
         return $this->response->download(

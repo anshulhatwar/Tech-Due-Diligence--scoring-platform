@@ -285,6 +285,44 @@ public function submit()
     }
 
     $db->transCommit();
+        // Send evaluation completed email to company
+    try {
+        $company = $db->table('assessment_applications a')
+            ->select('u.Name, u.Email, a.application_number')
+            ->join('users u', 'u.ID = a.user_id')
+            ->where('a.id', $applicationId)
+            ->get()
+            ->getRowArray();
+
+        if ($company && !empty($company['Email'])) {
+            $email = \Config\Services::email();
+
+            $email->setTo($company['Email']);
+            $email->setSubject('Evaluation Completed - Credence');
+
+            $email->setMessage(view('emails/template', [
+    'title' => 'Evaluation Completed!',
+    'preheader' => 'Your Credence technical evaluation has been completed.',
+    'greeting' => 'Hello ' . $company['Name'] . ',',
+    'message' => 'Your Credence technical evaluation has been completed successfully. Your overall assessment score is available below.',
+    'details' => [
+        'Application Number' => $company['application_number'],
+        'Application ID' => $applicationId,
+        'Overall Score' => number_format((float) $totalScore, 2) . ' / 100',
+        'Evaluation Status' => 'Submitted'
+    ],
+    'actionUrl' => base_url('dashboard'),
+    'actionLabel' => 'View Dashboard',
+    'footerNote' => 'Your application will proceed to the Credence review stage.'
+]));
+
+            if (!$email->send()) {
+                log_message('error', 'Evaluation email failed: ' . $email->printDebugger(['headers']));
+            }
+        }
+    } catch (\Throwable $e) {
+        log_message('error', 'Evaluation email error: ' . $e->getMessage());
+    }
 
     return $this->response->setJSON([
         'status' => true,
@@ -448,6 +486,8 @@ public function submit()
                 'message' => 'This evaluation has already been reviewed.'
             ]);
         }
+        $previousDecision = $evaluation['status'] ?? '';
+$shouldNotify = $previousDecision !== $decision;
 
         // Generate unique Verification ID only for approval
         $verificationId = null;
@@ -495,6 +535,47 @@ public function submit()
         }
 
         $db->transCommit();
+                // Send approval/rejection email to company
+        try {
+            $company = $db->table('assessment_applications a')
+                ->select('u.Name, u.Email, a.application_number')
+                ->join('users u', 'u.ID = a.user_id')
+                ->where('a.id', $applicationId)
+                ->get()
+                ->getRowArray();
+
+            if ($shouldNotify && $company && !empty($company['Email'])) {
+                $email = \Config\Services::email();
+
+                $email->setTo($company['Email']);
+                $email->setSubject('Credence Application ' . $decision);
+
+                $email->setMessage(view('emails/template', [
+    'title' => 'Credence Application ' . $decision,
+    'preheader' => 'Your Credence assessment application has been reviewed.',
+    'greeting' => 'Hello ' . $company['Name'] . ',',
+    'message' => 'Your Credence assessment application has been reviewed by our team. Please find the decision details below.',
+    'details' => array_merge([
+        'Application Number' => $company['application_number'],
+        'Decision' => $decision,
+        'Admin Remarks' => $remarks ?: 'No remarks provided.'
+    ], $decision === 'Approved' ? [
+        'Verification ID' => $verificationId
+    ] : []),
+    'actionUrl' => base_url('dashboard'),
+    'actionLabel' => 'View Dashboard',
+    'footerNote' => $decision === 'Approved'
+        ? 'Congratulations! Your application has been approved. You can access your certificate from the dashboard once it is generated.'
+        : 'Please review the remarks provided above for further information.'
+]));
+
+                if (!$email->send()) {
+                    log_message('error', 'Review decision email failed: ' . $email->printDebugger(['headers']));
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Review decision email error: ' . $e->getMessage());
+        }
 
         return $this->response->setJSON([
             'status' => true,

@@ -770,7 +770,7 @@ $workflowLinks = [
 
                                                     <?php if (!empty($document['file_path'])): ?>
 
-                                                        <a href="<?= base_url($document['file_path']) ?>"
+                                                       <a href="<?= site_url('documents/view/' . $document['id']) ?>"
                                                            class="btn btn-secondary btn-sm"
                                                            target="_blank"
                                                            rel="noopener noreferrer">

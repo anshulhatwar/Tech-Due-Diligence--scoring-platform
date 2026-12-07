@@ -89,7 +89,77 @@ class DocumentController extends BaseController
             'data'   => $document
         ]);
     }
+       // GET: View an uploaded document securely
+public function viewDocument($id = null)
+{
+    $loginError = $this->checkLogin();
 
+    if ($loginError !== null) {
+        return $loginError;
+    }
+
+    if (!is_numeric($id) || (int) $id <= 0) {
+        return $this->response->setStatusCode(400)
+            ->setBody('Invalid document ID.');
+    }
+
+    // Only allow the logged-in user to access their own document
+    $document = $this->documentModel
+        ->where('id', (int) $id)
+        ->where('user_id', $this->getUserId())
+        ->first();
+
+    if (!$document) {
+        return $this->response->setStatusCode(404)
+            ->setBody('Document not found or access denied.');
+    }
+
+    // Build the path using the stored filename
+    $fileName = basename((string) ($document['file_name'] ?? ''));
+
+    if ($fileName === '') {
+        return $this->response->setStatusCode(404)
+            ->setBody('Document file not found.');
+    }
+
+    $uploadDirectory = realpath(WRITEPATH . 'uploads/documents');
+
+    if ($uploadDirectory === false) {
+        return $this->response->setStatusCode(404)
+            ->setBody('Upload directory not found.');
+    }
+
+    $filePath = realpath($uploadDirectory . DIRECTORY_SEPARATOR . $fileName);
+
+    // Ensure the file exists inside the document upload directory
+    if (
+        $filePath === false ||
+        !is_file($filePath) ||
+        dirname($filePath) !== $uploadDirectory
+    ) {
+        return $this->response->setStatusCode(404)
+            ->setBody('Document file not found.');
+    }
+
+    $mimeType = mime_content_type($filePath);
+
+    $allowedMimeTypes = [
+        'application/pdf',
+        'image/jpeg',
+        'image/png'
+    ];
+
+    if (!in_array($mimeType, $allowedMimeTypes, true)) {
+        return $this->response->setStatusCode(415)
+            ->setBody('Unsupported document format.');
+    }
+
+    return $this->response
+        ->setContentType($mimeType)
+        ->setHeader('Content-Disposition', 'inline; filename="' . $fileName . '"')
+        ->setHeader('X-Content-Type-Options', 'nosniff')
+        ->setBody(file_get_contents($filePath));
+}
     // POST: Upload a document
     public function upload()
     {
@@ -134,7 +204,7 @@ class DocumentController extends BaseController
         }
 
         $allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png'];
-        $extension = strtolower($file->getExtension());
+        $extension = strtolower($file->getClientExtension());
 
         if (!in_array($extension, $allowedExtensions, true)) {
             return $this->response->setJSON([

@@ -28,16 +28,25 @@
         </div>
     </a>
 
-    <div class="nav-controls">
-        <div class="nav-user-info">
-            <div class="nav-user-avatar">AD</div>
-            <span>Admin</span>
+            <div class="nav-controls">
+
+            <!-- Dynamic User Info -->
+            <div class="nav-user-info">
+                <div class="nav-user-avatar">
+                    <?= esc($userInitials ?? 'U') ?>
+                </div>
+
+                <span><?= esc($userName ?? 'User') ?></span>
+            </div>
+
+            <!-- Logout -->
+            <button class="nav-logout-btn" id="btn-logout" type="button">
+                Logout
+            </button>
+
         </div>
 
-        <button class="nav-logout-btn" id="btn-logout">Logout</button>
-    </div>
-
-</header>
+    </header>
 
 
 <div class="app-container">
@@ -129,6 +138,27 @@
             </div>
 
         </div>
+                <!-- Payment Management Summary -->
+
+        <div class="metric-grid">
+
+            <div class="metric-card">
+                <div class="metric-icon">💳</div>
+                <div>
+                    <div class="metric-val" id="total-paid">0</div>
+                    <div class="metric-label">Paid Applications</div>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-icon">⏳</div>
+                <div>
+                    <div class="metric-val" id="total-pending">0</div>
+                    <div class="metric-label">Pending Applications</div>
+                </div>
+            </div>
+
+        </div>
 
 
         <!-- Applications Table -->
@@ -171,6 +201,42 @@
                             </td>
                         </tr>
 
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+                <!-- Payment History -->
+
+        <div class="card">
+
+            <div class="card-header">
+                <h3 class="card-title">Payment History</h3>
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="custom-table">
+
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>Application Number</th>
+                            <th>Payment Amount</th>
+                            <th>Payment Status</th>
+                            <th>Razorpay Payment ID</th>
+                            <th>Payment Date</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="payment-history-table">
+                        <tr>
+                            <td colspan="6" style="text-align:center;">
+                                Loading payment records...
+                            </td>
+                        </tr>
                     </tbody>
 
                 </table>
@@ -524,11 +590,67 @@ async function loadApplications() {
             ).length;
 
         const revenue = Number(data.total_revenue || 0);
+        document.getElementById('total-paid').textContent =
+    data.total_paid ?? 0;
+
+document.getElementById('total-pending').textContent =
+    data.total_pending ?? 0;
 
 document.getElementById('assessment-revenue').textContent =
     '\u20B9' + revenue.toLocaleString('en-IN', {
         maximumFractionDigits: 2
     });
+    // Render Payment History
+const paymentTable = document.getElementById('payment-history-table');
+const paymentRecords = data.payment_history || applications;
+
+if (paymentRecords.length === 0) {
+    paymentTable.innerHTML = `
+        <tr>
+            <td colspan="6" style="text-align:center;">
+                No payment records found.
+            </td>
+        </tr>
+    `;
+} else {
+    paymentTable.innerHTML = paymentRecords.map(app => {
+
+        const amount = app.payment_amount !== null &&
+                       app.payment_amount !== ''
+            ? Number(app.payment_amount)
+            : null;
+
+        const currency = app.payment_currency || 'INR';
+
+        const formattedAmount = amount !== null && Number.isFinite(amount)
+            ? (currency === 'INR' ? '₹' : currency + ' ') +
+              amount.toLocaleString('en-IN', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2
+              })
+            : '—';
+
+        const paymentDate = app.paid_at
+            ? new Date(app.paid_at.replace(' ', 'T')).toLocaleString('en-IN')
+            : '—';
+
+        return `
+            <tr>
+                <td>${escapeHtml(app.company_name || 'N/A')}</td>
+
+                <td>${escapeHtml(app.application_number || 'N/A')}</td>
+
+                <td>${formattedAmount}</td>
+
+                <td>${escapeHtml(app.payment_status || 'Pending')}</td>
+
+                <td>${escapeHtml(app.razorpay_payment_id || '—')}</td>
+
+                <td>${escapeHtml(paymentDate)}</td>
+            </tr>
+        `;
+    }).join('');
+}
 
         if (applications.length === 0) {
             table.innerHTML = `
