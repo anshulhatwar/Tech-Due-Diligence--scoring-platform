@@ -5,6 +5,8 @@ namespace App\Controllers\Document;
 use App\Controllers\BaseController;
 use App\Models\DocumentModel;
 use App\Models\CompanyModel;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 
 class DocumentController extends BaseController
 {
@@ -389,5 +391,215 @@ public function viewDocument($id = null)
             'document_id' => (int) $id,
             'status_name' => $status
         ]);
+    }
+        // GET: Download Company Submission Summary PDF
+    public function downloadSubmissionSummary()
+    {
+        $loginError = $this->checkLogin();
+
+        if ($loginError !== null) {
+            return $loginError;
+        }
+
+        $userId = (int) $this->getUserId();
+
+        // Fetch logged-in user's company profile
+        $company = $this->companyModel
+            ->where('user_id', $userId)
+            ->first();
+
+        if (!$company) {
+            return redirect()->back()
+                ->with('error', 'Company profile not found. Please complete your profile first.');
+        }
+
+        // Fetch only logged-in user's uploaded documents
+        $documents = $this->documentModel
+            ->where('user_id', $userId)
+            ->orderBy('id', 'DESC')
+            ->findAll();
+
+        $fields = [
+            'Company / Startup Name' => $company['name'] ?? '',
+            'Founder Details' => $company['founder_details'] ?? '',
+            'Contact Email' => $company['contact_email'] ?? '',
+            'Contact Phone' => $company['contact_phone'] ?? '',
+            'Website' => $company['website'] ?? '',
+            'Industry' => $company['industry'] ?? '',
+            'Stage' => $company['stage'] ?? '',
+            'Location' => $company['location'] ?? '',
+            'Year Established' => $company['year_established'] ?? '',
+            'Team Size' => $company['team_size'] ?? '',
+            'Company Description' => $company['company_description'] ?? '',
+            'Problem Statement' => $company['problem_statement'] ?? '',
+            'Product / Service' => $company['product_service'] ?? '',
+            'Business Model' => $company['business_model'] ?? '',
+            'Unique Selling Proposition (USP)' => $company['usp'] ?? '',
+            'Technology Used' => $company['technology_used'] ?? '',
+            'Intellectual Property' => $company['intellectual_property'] ?? '',
+        ];
+
+        $escape = static function ($value) {
+            return htmlspecialchars(
+                (string) ($value !== '' && $value !== null ? $value : 'Not provided'),
+                ENT_QUOTES,
+                'UTF-8'
+            );
+        };
+
+        $profileRows = '';
+
+        foreach ($fields as $label => $value) {
+            $profileRows .= '
+                <tr>
+                    <th>' . $escape($label) . '</th>
+                    <td>' . nl2br($escape($value)) . '</td>
+                </tr>';
+        }
+
+        $documentRows = '';
+
+        if (!empty($documents)) {
+            foreach ($documents as $index => $document) {
+                $uploadedAt = $document['uploaded_at'] ?? '';
+
+                $documentRows .= '
+                    <tr>
+                        <td>' . ($index + 1) . '</td>
+                        <td>' . $escape($document['document_name'] ?? '') . '</td>
+                        <td>' . $escape($document['document_type'] ?? '') . '</td>
+                        <td>' . $escape($document['file_name'] ?? '') . '</td>
+                        <td>' . $escape($uploadedAt) . '</td>
+                    </tr>';
+            }
+        } else {
+            $documentRows = '
+                <tr>
+                    <td colspan="5">No documents uploaded.</td>
+                </tr>';
+        }
+
+        $html = '
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body {
+                    font-family: DejaVu Sans, sans-serif;
+                    font-size: 11px;
+                    color: #222;
+                }
+
+                h1 {
+                    text-align: center;
+                    color: #17365d;
+                    margin-bottom: 5px;
+                }
+
+                .subtitle {
+                    text-align: center;
+                    color: #666;
+                    margin-bottom: 25px;
+                }
+
+                h2 {
+                    background: #17365d;
+                    color: white;
+                    padding: 9px;
+                    font-size: 14px;
+                    margin-top: 22px;
+                }
+
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-bottom: 15px;
+                }
+
+                th, td {
+                    border: 1px solid #ccc;
+                    padding: 8px;
+                    text-align: left;
+                    vertical-align: top;
+                }
+
+                th {
+                    background: #f0f3f7;
+                    width: 30%;
+                }
+
+                .documents th {
+                    width: auto;
+                }
+
+                .count {
+                    margin-bottom: 10px;
+                    font-weight: bold;
+                }
+
+                .footer {
+                    margin-top: 25px;
+                    text-align: center;
+                    color: #777;
+                    font-size: 9px;
+                }
+            </style>
+        </head>
+        <body>
+
+            <h1>CREDENCE</h1>
+            <div class="subtitle">Company Submission Summary</div>
+
+            <h2>1. Company Profile</h2>
+
+            <table>
+                ' . $profileRows . '
+            </table>
+
+            <h2>2. Uploaded Documents</h2>
+
+            <div class="count">
+                Total Documents: ' . count($documents) . '
+            </div>
+
+            <table class="documents">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Document Name</th>
+                        <th>Document Type</th>
+                        <th>File Name</th>
+                        <th>Upload Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ' . $documentRows . '
+                </tbody>
+            </table>
+
+            <div class="footer">
+                Generated on ' . date('d-m-Y h:i A') . ' | Credence Submission Summary
+            </div>
+
+        </body>
+        </html>';
+
+        $options = new Options();
+        $options->set('isRemoteEnabled', false);
+        $options->set('defaultFont', 'DejaVu Sans');
+
+        $pdf = new Dompdf($options);
+        $pdf->loadHtml($html);
+        $pdf->setPaper('A4', 'portrait');
+        $pdf->render();
+
+        return $this->response
+            ->setContentType('application/pdf')
+            ->setHeader(
+                'Content-Disposition',
+                'attachment; filename="Credence_Submission_Summary.pdf"'
+            )
+            ->setBody($pdf->output());
     }
 }

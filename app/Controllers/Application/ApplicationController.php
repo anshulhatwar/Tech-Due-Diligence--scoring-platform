@@ -433,6 +433,12 @@ try {
 
         $email->setTo($companyUser['Email']);
         $email->setSubject('Evaluator Assigned - Credence');
+        $logoPath = FCPATH . 'images/logo.png';
+$logoCid = '';
+
+if (is_file($logoPath) && $email->attach($logoPath, 'inline')) {
+    $logoCid = $email->setAttachmentCID($logoPath) ?: '';
+}
 
         $email->setMessage(view('emails/template', [
     'title' => 'Evaluator Assigned Successfully',
@@ -446,7 +452,8 @@ try {
     ],
     'actionUrl' => base_url('dashboard'),
     'actionLabel' => 'View Dashboard',
-    'footerNote' => 'Our team will proceed with the assessment process. Thank you for choosing Credence.'
+'footerNote' => 'Our team will proceed with the assessment process. Thank you for choosing Credence.',
+'logoCid' => $logoCid
 ]));
 
         if (!$email->send()) {

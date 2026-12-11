@@ -21,6 +21,8 @@ $routes->get('/', 'PublicPage::home');
 $routes->get('/home', 'PublicPage::home');
 $routes->get('/apply', 'Auth::apply');
 $routes->get('/admin', 'Auth::adminDashboard');
+// Admin Audit Logs API
+$routes->get('api/admin/audit-logs', 'Auth::adminAuditLogs');
 $routes->get('/admin/params', 'Auth::adminParams');
 $routes->get('/eval', 'Auth::evalDashboard');
 $routes->get('/verify', 'Auth::verify');
@@ -51,10 +53,19 @@ $routes->put('api/company', 'Company\CompanyController::update');
 // DOCUMENT APIs
 $routes->post('api/documents', 'Document\DocumentController::upload');
 $routes->get('api/documents', 'Document\DocumentController::index');
+$routes->get('documents/submission-summary', 'Document\DocumentController::downloadSubmissionSummary');
 $routes->get('api/documents/(:num)', 'Document\DocumentController::show/$1');
 $routes->get('documents/view/(:num)', 'Document\DocumentController::viewDocument/$1');
 $routes->delete('api/documents/(:num)', 'Document\DocumentController::deleteDocument/$1');
 $routes->put('api/documents/(:num)/status', 'Document\DocumentController::updateStatus/$1');
+
+// UDYAM REGISTRATION APIs
+$routes->post('api/udyam/submit', 'UdyamController::submit');
+$routes->get('api/udyam/status', 'UdyamController::myStatus');
+
+$routes->get('api/admin/udyam', 'UdyamController::adminIndex');
+$routes->get('api/udyam/certificate/(:num)', 'UdyamController::viewCertificate/$1');
+$routes->post('api/admin/udyam/status', 'UdyamController::updateStatus');
 
 // =========================
 // ASSESSMENT APPLICATION APIs

@@ -43,7 +43,7 @@
 
                 <img src="<?= base_url('images/logo.png') ?>"
                      alt="Credence"
-                     style="height:34px;">
+                     style="height:42px;">
 
                 <div>
                     <div class="brand-title">

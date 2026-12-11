@@ -32,7 +32,7 @@ $isPaid = !empty($isPaid);
         </button>
 
         <a href="<?= base_url('dashboard') ?>" class="brand-logo">
-            <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:34px;">
+            <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:42px;">
             <div>
                 <div class="brand-title">Tech Due-Diligence & Trust Score</div>
                 <span class="brand-sub">Verification & Assessment Platform</span>
@@ -130,8 +130,8 @@ $isPaid = !empty($isPaid);
                     <?php foreach ($steps as $index => $step): ?>
                         <?php
                         $number = $index + 1;
-                        $class = $number <= 4 ? 'completed' : ($number === 7 ? 'active' : 'locked');
-                        $circle = $number <= 4 ? '✓' : $number;
+                       $class = $number <= 6 ? 'completed' : ($number === 7 ? 'active' : 'locked');
+$circle = $number <= 6 ? '✓' : $number;
                         ?>
 
                         <div class="wizard-step-8 <?= $class ?>" data-step="<?= $number ?>">

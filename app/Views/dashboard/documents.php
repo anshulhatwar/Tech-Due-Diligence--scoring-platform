@@ -28,7 +28,7 @@
         </button>
 
         <a href="<?= base_url('dashboard') ?>" class="brand-logo">
-            <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:34px;">
+            <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:42px;">
 
             <div>
                 <div class="brand-title">Tech Due-Diligence & Trust Score</div>
@@ -90,6 +90,33 @@
                     Assessment Application
                 </a>
 
+            </div>
+                        <?php
+            $paid = !empty($isPaid);
+
+            $workflowLinks = [
+                ['title' => 'Evaluator Assignment', 'url' => 'evaluator-assignment'],
+                ['title' => 'Evaluation & Scoring', 'url' => 'evaluation-scoring'],
+                ['title' => 'Credence Review', 'url' => 'credence-review'],
+                ['title' => 'Certificate & QR Verification', 'url' => 'certificate-verification']
+            ];
+            ?>
+
+            <div style="margin-top:15px; padding-top:12px; border-top:1px solid var(--light-border);">
+                <div class="sidebar-title">Assessment Workflow</div>
+
+                <?php foreach ($workflowLinks as $link): ?>
+                    <a class="nav-link"
+                       href="<?= $paid ? base_url($link['url']) : base_url('apply') ?>"
+                       style="<?= !$paid ? 'opacity:0.65;' : '' ?>">
+
+                        <span><?= esc($link['title']) ?></span>
+
+                        <span style="margin-left:auto;font-size:13px;">
+                            <?= $paid ? '&#10003;' : '&#128274;' ?>
+                        </span>
+                    </a>
+                <?php endforeach; ?>
             </div>
 
             <div style="margin-top:auto;padding-top:1.5rem;border-top:1px solid var(--light-border);">
@@ -215,7 +242,96 @@
                     </div>
 
                 </div>
+                 <!-- Optional Udyam Registration -->
+<div class="card" id="udyam-registration-card">
 
+    <div class="card-header">
+        <h3 class="card-title">Udyam Registration (Optional)</h3>
+    </div>
+
+    <p style="margin-bottom:15px;color:#666;">
+        If your company is MSME registered, you can submit your Udyam
+        Registration Number and certificate for verification.
+        This is optional and does not affect your assessment application.
+    </p>
+
+    <form id="udyam-form" enctype="multipart/form-data">
+
+        <?= csrf_field() ?>
+
+        <div class="form-row">
+
+            <div class="form-group">
+                <label class="form-label">
+                    Udyam Registration Number
+                </label>
+
+                <input
+                    type="text"
+                    name="udyam_number"
+                    id="udyam-number"
+                    class="form-control"
+                    placeholder="UDYAM-MH-00-0000000"
+                    pattern="UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}"
+                    maxlength="19"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">MSME Category</label>
+
+                <select name="msme_category" class="form-select">
+                    <option value="">Select Category</option>
+                    <option value="Micro">Micro</option>
+                    <option value="Small">Small</option>
+                    <option value="Medium">Medium</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">
+                    Udyam Certificate (PDF/JPG/PNG)
+                </label>
+
+                <input
+                    type="file"
+                    name="certificate"
+                    id="udyam-certificate"
+                    class="form-control"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                >
+
+                <small>Maximum file size: 5 MB.</small>
+            </div>
+
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="btn-udyam-submit">
+            Submit Udyam Registration
+        </button>
+
+        <p id="udyam-message" role="status" style="margin-top:12px;"></p>
+
+    </form>
+
+    <div id="udyam-current-status" style="margin-top:15px;">
+        <strong>Verification Status:</strong>
+        <span id="udyam-status-text">Loading...</span>
+    </div>
+
+    <p id="udyam-remarks" style="margin-top:8px;"></p>
+
+    <a
+        id="udyam-certificate-link"
+        href="#"
+        target="_blank"
+        style="display:none;margin-top:10px;"
+    >
+        View Submitted Certificate
+    </a>
+
+</div>
                 <!-- Uploaded Documents -->
                 <div class="card">
 
@@ -233,6 +349,15 @@
                         <p>Upload at least 3 documents to proceed to Assessment Application.</p>
                     </div>
 
+                </div>
+                                <!-- PDF Download Button -->
+                <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+                    <a href="<?= base_url('documents/submission-summary') ?>"
+                       class="btn btn-primary"
+                       style="padding: 12px 22px; text-decoration: none; border-radius: 8px;">
+                        <i class="fas fa-file-pdf"></i>
+                        Download Submission Summary (PDF)
+                    </a>
                 </div>
 
             </section>
@@ -512,6 +637,125 @@ function renderDocuments(documents) {
     document.getElementById('btn-reset-data')?.addEventListener('click', function () {
         alert('Reset is disabled here to protect your saved company and document records.');
     });
+
+        // Udyam Registration
+    const udyamForm = document.getElementById('udyam-form');
+    const udyamButton = document.getElementById('btn-udyam-submit');
+    const udyamMessage = document.getElementById('udyam-message');
+    const udyamStatusText = document.getElementById('udyam-status-text');
+    const udyamRemarks = document.getElementById('udyam-remarks');
+    const udyamCertificateLink = document.getElementById('udyam-certificate-link');
+
+    const udyamStatusUrl = '<?= base_url('api/udyam/status') ?>';
+    const udyamSubmitUrl = '<?= base_url('api/udyam/submit') ?>';
+
+    // Load existing Udyam registration
+    async function loadUdyamStatus() {
+        try {
+            const response = await fetch(udyamStatusUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || result.status === false) {
+                udyamStatusText.textContent = 'Unable to load status';
+                return;
+            }
+
+            const registration = result.data;
+
+            if (!registration) {
+                udyamStatusText.textContent = 'Not Submitted';
+                udyamRemarks.textContent = '';
+                return;
+            }
+
+            document.getElementById('udyam-number').value =
+                registration.udyam_number || '';
+
+            udyamForm.querySelector('[name="msme_category"]').value =
+                registration.msme_category || '';
+
+            udyamStatusText.textContent =
+                registration.verification_status || 'Pending';
+
+            udyamRemarks.textContent =
+                registration.admin_remarks
+                    ? 'Admin Remarks: ' + registration.admin_remarks
+                    : '';
+
+            if (registration.certificate_file_path) {
+                udyamCertificateLink.href =
+                    '<?= base_url('api/udyam/certificate') ?>/' +
+                    encodeURIComponent(registration.id);
+
+                udyamCertificateLink.style.display = 'inline-block';
+            } else {
+                udyamCertificateLink.style.display = 'none';
+            }
+
+        } catch (error) {
+            console.error('Udyam status error:', error);
+            udyamStatusText.textContent = 'Unable to load status';
+        }
+    }
+
+    // Submit Udyam registration
+    udyamForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+
+        if (!udyamForm.reportValidity()) {
+            return;
+        }
+
+        const formData = new FormData(udyamForm);
+
+        udyamButton.disabled = true;
+        udyamButton.textContent = 'Submitting...';
+        udyamMessage.textContent = '';
+
+        try {
+            const response = await fetch(udyamSubmitUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || result.status === false) {
+                udyamMessage.textContent =
+                    result.message || 'Udyam submission failed.';
+                return;
+            }
+
+            udyamMessage.textContent =
+                result.message || 'Udyam registration submitted successfully.';
+
+            document.getElementById('udyam-certificate').value = '';
+
+            await loadUdyamStatus();
+
+        } catch (error) {
+            console.error('Udyam submission error:', error);
+            udyamMessage.textContent =
+                'Unable to connect to the server. Please try again.';
+        } finally {
+            udyamButton.disabled = false;
+            udyamButton.textContent = 'Submit Udyam Registration';
+        }
+    });
+
+    // Initial Udyam status load
+    loadUdyamStatus();
 
     // Initial load
     loadDocuments();

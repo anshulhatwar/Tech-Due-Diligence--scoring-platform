@@ -312,6 +312,12 @@ class PaymentController extends Controller
 
                 $email->setTo($companyUser['Email']);
                 $email->setSubject('Payment Successful - Credence');
+                $logoPath = FCPATH . 'images/logo.png';
+$logoCid = '';
+
+if (is_file($logoPath) && $email->attach($logoPath, 'inline')) {
+    $logoCid = $email->setAttachmentCID($logoPath) ?: '';
+}
 
                 $email->setMessage(view('emails/template', [
     'title' => 'Payment Successful!',
@@ -327,7 +333,8 @@ class PaymentController extends Controller
     ],
     'actionUrl' => base_url('dashboard'),
     'actionLabel' => 'View Dashboard',
-    'footerNote' => 'Thank you for choosing Credence. You can track your assessment progress from your company dashboard.'
+   'footerNote' => 'Thank you for choosing Credence. You can track your assessment progress from your company dashboard.',
+'logoCid' => $logoCid
 ]));
 
                 if (!$email->send()) {

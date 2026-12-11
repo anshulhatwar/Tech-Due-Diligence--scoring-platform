@@ -14,7 +14,7 @@
 <div class="app-wrapper active" id="app-wrapper">
     <header class="navbar">
         <a href="<?= base_url('admin') ?>" class="brand-logo">
-            <img src="<?= base_url('images/logo.png') ?>" alt="ICTRD Credence" style="height:34px;">
+            <img src="<?= base_url('images/logo.png') ?>" alt="ICTRD Credence" style="height:42px;">
             <div>
                 <div class="brand-title">ICTRD Admin Portal</div>
                 <span class="brand-sub">Trust Score & Scoring Panel</span>

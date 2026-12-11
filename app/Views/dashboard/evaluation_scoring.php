@@ -41,7 +41,7 @@ $isAssigned = $evaluatorName !== 'Not Assigned Yet';
         </button>
 
         <a href="<?= base_url('dashboard') ?>" class="brand-logo">
-            <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:34px;">
+            <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:42px;">
 
             <div>
                 <div class="brand-title">Tech Due-Diligence & Trust Score</div>

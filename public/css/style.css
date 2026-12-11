@@ -321,7 +321,14 @@ textarea.form-control { min-height: 90px; resize: vertical; }
 
 .nav-controls { display: flex; align-items: center; gap: 1rem; }
 
-.nav-user-info { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 0.85rem; }
+.nav-user-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #ffffff;
+    font-size: 1rem;
+    font-weight: 600;
+}
 
 .nav-user-avatar {
   width: 30px; height: 30px;
@@ -923,6 +930,7 @@ p, .page-desc, .card-desc {
   margin-bottom: 4px;
   transition: all 0.25s ease;
   overflow: hidden;
+  text-decoration: none !important;
 }
 
 /* ===== SIDEBAR OPEN/CLOSE ANIMATION ===== */
@@ -1086,7 +1094,7 @@ p, .page-desc, .card-desc {
   border-radius:var(--radius-md); background:#fff;
 }
 .status-step-num {
-  width:34px; height:34px; border-radius:50%;
+  width:34px; height:42px; border-radius:50%;
   display:flex; align-items:center; justify-content:center;
   background:#e2e8f0; color:#475569; font-weight:700; flex-shrink:0;
 }

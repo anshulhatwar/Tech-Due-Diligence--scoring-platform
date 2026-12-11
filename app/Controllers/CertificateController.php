@@ -314,6 +314,12 @@ class CertificateController extends Controller
 
                 $email->setTo($company['Email']);
                 $email->setSubject('Your Credence Certificate is Generated');
+                $logoPath = FCPATH . 'images/logo.png';
+$logoCid = '';
+
+if (is_file($logoPath) && $email->attach($logoPath, 'inline')) {
+    $logoCid = $email->setAttachmentCID($logoPath) ?: '';
+}
 
                 $email->setMessage(view('emails/template', [
     'title' => 'Certificate Generated Successfully!',
@@ -328,7 +334,8 @@ class CertificateController extends Controller
     ],
     'actionUrl' => base_url('dashboard'),
     'actionLabel' => 'Download Certificate',
-    'footerNote' => 'Your certificate is now available in your Credence company dashboard. Thank you for completing the assessment process.'
+    'footerNote' => 'Your certificate is now available in your Credence company dashboard. Thank you for completing the assessment process.',
+'logoCid' => $logoCid
 ]));
 
                 if (!$email->send()) {

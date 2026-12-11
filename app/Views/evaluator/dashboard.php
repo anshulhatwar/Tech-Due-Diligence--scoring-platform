@@ -19,7 +19,7 @@
   </button>
 
   <a href="#" class="brand-logo">
-    <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:34px;">
+    <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:42px;">
     <div>
       <div class="brand-title">Tech Due-Diligence & Trust Score</div>
       <span class="brand-sub">Verification & Assessment Platform</span>

@@ -972,6 +972,7 @@
   }
 
   const payload = new URLSearchParams();
+  payload.append('companyName', form.companyName.value);
   payload.append('Name', form.founderName.value);
   payload.append('Email', form.email.value);
   payload.append('Password', form.password.value);

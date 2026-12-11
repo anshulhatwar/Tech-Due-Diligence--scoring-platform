@@ -26,7 +26,7 @@
   <span class="bar bar3"></span>
 </button>
       <a href="<?= base_url('dashboard') ?>" class="brand-logo">
-        <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:34px;">
+        <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:42px;">
         <div>
           <div class="brand-title">Tech Due-Diligence & Trust Score</div>
           <span class="brand-sub">Verification & Assessment Platform</span>
@@ -68,6 +68,33 @@
             Assessment Application
           </a>
         </div>
+                <?php
+        $paid = !empty($isPaid);
+
+        $workflowLinks = [
+            ['title' => 'Evaluator Assignment', 'url' => 'evaluator-assignment'],
+            ['title' => 'Evaluation & Scoring', 'url' => 'evaluation-scoring'],
+            ['title' => 'Credence Review', 'url' => 'credence-review'],
+            ['title' => 'Certificate & QR Verification', 'url' => 'certificate-verification']
+        ];
+        ?>
+
+        <div style="margin-top:15px; padding-top:12px; border-top:1px solid var(--light-border);">
+            <div class="sidebar-title">Assessment Workflow</div>
+
+            <?php foreach ($workflowLinks as $link): ?>
+                <a class="nav-link"
+                   href="<?= $paid ? base_url($link['url']) : base_url('apply') ?>"
+                   style="<?= !$paid ? 'opacity:0.65;' : '' ?>">
+
+                    <span><?= esc($link['title']) ?></span>
+
+                    <span style="margin-left:auto;font-size:13px;">
+                        <?= $paid ? '&#10003;' : '&#128274;' ?>
+                    </span>
+                </a>
+            <?php endforeach; ?>
+        </div>
 
         <div style="margin-top: auto; padding-top: 1.5rem; border-top: 1px solid var(--light-border);">
           <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="AppStore.resetDB()">
@@ -105,62 +132,77 @@
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Company / Startup Name <span class="req">*</span></label>
-                  <input type="text" name="companyName" class="form-control" required>
+                  <input type="text" name="companyName" class="form-control" required
+value="<?= esc($profileData['companyName'] ?? '') ?>">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Founder Details <span class="req">*</span></label>
-                  <input type="text" name="founderDetails" class="form-control" required>
+                  <input type="text" name="founderDetails" class="form-control" required
+value="<?= esc($profileData['founderDetails'] ?? '') ?>">
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Contact Email <span class="req">*</span></label>
-                  <input type="email" name="contactEmail" class="form-control" required>
+                  <input type="email" name="contactEmail" class="form-control" required
+value="<?= esc($profileData['contactEmail'] ?? '') ?>">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Contact Phone</label>
-                  <input type="text" name="contactPhone" class="form-control">
+                  <input type="text" name="contactPhone" class="form-control"
+value="<?= esc($profileData['contactPhone'] ?? '') ?>">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Website</label>
-                  <input type="url" name="website" class="form-control">
+                  <input type="url" name="website" class="form-control"
+value="<?= esc($profileData['website'] ?? '') ?>">
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Location / City</label>
-                  <input type="text" name="location" class="form-control">
+                  <input type="text" name="location" class="form-control"
+value="<?= esc($profileData['location'] ?? '') ?>">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Industry / Sector <span class="req">*</span></label>
                   <select name="industry" class="form-select" required>
-                    <option value="">Select Industry</option>
-                    <option value="DeepTech / AI">DeepTech / AI</option>
-                    <option value="CleanTech / Renewable Energy">CleanTech / Renewable Energy</option>
-                    <option value="HealthTech / MedTech">HealthTech / MedTech</option>
-                    <option value="FinTech">FinTech</option>
-                    <option value="AgriTech">AgriTech</option>
-                    <option value="EdTech">EdTech</option>
-                    <option value="SaaS / Enterprise">SaaS / Enterprise</option>
-                    <option value="Other">Other</option>
-                  </select>
+    <option value="">Select Industry</option>
+
+    <option value="DeepTech / AI" <?= ($profileData['industry'] ?? '') === 'DeepTech / AI' ? 'selected' : '' ?>>DeepTech / AI</option>
+
+    <option value="CleanTech / Renewable Energy" <?= ($profileData['industry'] ?? '') === 'CleanTech / Renewable Energy' ? 'selected' : '' ?>>CleanTech / Renewable Energy</option>
+
+    <option value="HealthTech / MedTech" <?= ($profileData['industry'] ?? '') === 'HealthTech / MedTech' ? 'selected' : '' ?>>HealthTech / MedTech</option>
+
+    <option value="FinTech" <?= ($profileData['industry'] ?? '') === 'FinTech' ? 'selected' : '' ?>>FinTech</option>
+
+    <option value="AgriTech" <?= ($profileData['industry'] ?? '') === 'AgriTech' ? 'selected' : '' ?>>AgriTech</option>
+
+    <option value="EdTech" <?= ($profileData['industry'] ?? '') === 'EdTech' ? 'selected' : '' ?>>EdTech</option>
+
+    <option value="SaaS / Enterprise" <?= ($profileData['industry'] ?? '') === 'SaaS / Enterprise' ? 'selected' : '' ?>>SaaS / Enterprise</option>
+
+    <option value="Other" <?= ($profileData['industry'] ?? '') === 'Other' ? 'selected' : '' ?>>Other</option>
+</select>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Year Established</label>
-                  <input type="text" name="yearEstablished" class="form-control">
+                  <input type="text" name="yearEstablished" class="form-control"
+value="<?= esc($profileData['yearEstablished'] ?? '') ?>">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Team Size</label>
-                  <input type="number" name="teamSize" class="form-control">
+                  <input type="number" name="teamSize" class="form-control"
+value="<?= esc($profileData['teamSize'] ?? '') ?>">
                 </div>
               </div>
 
               <div class="form-group">
                 <label class="form-label">Company Description <span class="req">*</span></label>
-                <textarea name="companyDescription" class="form-control" required placeholder="Brief description of what your company does..."></textarea>
-              </div>
+                <textarea name="companyDescription" class="form-control" required placeholder="Brief description of what your company does..."><?= esc($profileData['companyDescription'] ?? '') ?></textarea>
             </div>
 
             <!-- Business Info -->
@@ -171,21 +213,19 @@
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Problem Statement</label>
-                  <textarea name="problemStatement" class="form-control" placeholder="What problem are you solving?"></textarea>
-                </div>
+<textarea name="problemStatement" class="form-control" placeholder="What problem are you solving?"><?= esc($profileData['problemStatement'] ?? '') ?></textarea>                </div>
                 <div class="form-group">
                   <label class="form-label">Product / Service</label>
-                  <textarea name="productService" class="form-control" placeholder="Describe your product or service"></textarea>
-                </div>
+                  <textarea name="productService" class="form-control" placeholder="Describe your product or service"><?= esc($profileData['productService'] ?? '') ?></textarea>
               </div>
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Business & Revenue Model</label>
-                  <textarea name="businessModel" class="form-control" placeholder="How do you make money?"></textarea>
+                  <textarea name="businessModel" class="form-control" placeholder="How do you make money?"><?= esc($profileData['businessModel'] ?? '') ?></textarea>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Unique Selling Proposition (USP)</label>
-                  <textarea name="usp" class="form-control" placeholder="What makes you different?"></textarea>
+                  <textarea name="usp" class="form-control" placeholder="What makes you different?"><?= esc($profileData['usp'] ?? '') ?></textarea>
                 </div>
               </div>
             </div>
@@ -198,11 +238,10 @@
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Technology Used & Stack <span class="req">*</span></label>
-                  <input type="text" name="technologyUsed" class="form-control" required placeholder="e.g. Python, React, AWS, Kubernetes">
-                </div>
+<input type="text" name="technologyUsed" class="form-control" required placeholder="e.g. Python, React, AWS, Kubernetes" value="<?= esc($profileData['technologyUsed'] ?? '') ?>">                </div>
                 <div class="form-group">
                   <label class="form-label">Intellectual Property / Patents</label>
-                  <input type="text" name="intellectualProperty" class="form-control" placeholder="e.g. 2 Granted Patents, 1 PCT Filing">
+                  <input type="text" name="intellectualProperty" class="form-control" placeholder="e.g. 2 Granted Patents, 1 PCT Filing" value="<?= esc($profileData['intellectualProperty'] ?? '') ?>">
                 </div>
               </div>
             </div>
@@ -221,6 +260,22 @@
  
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    // Logout
+    document.getElementById('btn-logout')?.addEventListener('click', async function () {
+        try {
+            await fetch('<?= base_url('api/logout') ?>', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+        } catch (error) {
+            console.error('Logout request failed:', error);
+        }
+
+        window.location.replace('<?= base_url('login') ?>');
+    });
 
     // Sidebar toggle
     document.getElementById('sidebar-toggle')?.addEventListener('click', function () {

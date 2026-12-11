@@ -20,7 +20,7 @@
     </button>
 
     <a href="#" class="brand-logo">
-        <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:34px;">
+        <img src="<?= base_url('images/logo.png') ?>" alt="Credence" style="height:42px;">
 
         <div>
             <div class="brand-title">Tech Due-Diligence & Trust Score</div>
@@ -244,9 +244,109 @@
             </div>
 
         </div>
+                <!-- Udyam Registration Verification -->
+
+        <div class="card" style="margin-top:25px;">
+
+            <div class="card-header">
+
+                <h3 class="card-title">Udyam Registration Verification</h3>
+
+                <button type="button" id="refresh-udyam">
+                    Refresh
+                </button>
+
+            </div>
+
+            <div id="udyam-admin-message"
+                 role="status"
+                 style="margin:10px 0;">
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="custom-table">
+
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>Udyam Number</th>
+                            <th>MSME Category</th>
+                            <th>Certificate</th>
+                            <th>Status</th>
+                            <th>Admin Remarks</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="udyam-admin-table">
+
+                        <tr>
+                            <td colspan="7" style="text-align:center;">
+                                Loading Udyam registrations...
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <!-- CSRF token for Udyam status updates -->
+
+              <form id="udyam-admin-csrf" style="display:none;">
+            <?= csrf_field() ?>
+        </form>
+
+        <!-- Admin Activity Logs -->
+
+        <div class="card" style="margin-top:25px;">
+
+            <div class="card-header">
+
+                <h3 class="card-title">Admin Activity Logs</h3>
+
+                <button type="button" id="refresh-audit-logs">
+                    Refresh
+                </button>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="custom-table">
+
+                    <thead>
+                        <tr>
+                            <th>Admin</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th>Description</th>
+                            <th>IP Address</th>
+                            <th>Date & Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="admin-audit-logs-table">
+
+                        <tr>
+                            <td colspan="6" style="text-align:center;">
+                                Loading activity logs...
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
 
     </main>
-
 </div>
 
 
@@ -495,7 +595,10 @@ const logoutUrl =
 
 const loginUrl =
     <?= json_encode(base_url('login')) ?>;
-
+    const adminUdyamUrl = <?= json_encode(base_url('api/admin/udyam')) ?>;
+const adminUdyamStatusUrl = <?= json_encode(base_url('api/admin/udyam/status')) ?>;
+const udyamCertificateUrl = <?= json_encode(base_url('api/udyam/certificate/')) ?>;
+const adminAuditLogsUrl = <?= json_encode(base_url('api/admin/audit-logs')) ?>;
 
 let currentReviewApplicationId = null;
 let decisionInProgress = false;
@@ -1521,8 +1624,317 @@ function rejectReview() {
     submitDecision('Rejected');
 
 }
+// ===============================
+// UDYAM REGISTRATION VERIFICATION
+// ===============================
+
+async function loadUdyamRegistrations() {
+
+    const table = document.getElementById('udyam-admin-table');
+    const message = document.getElementById('udyam-admin-message');
+
+    table.innerHTML = `
+        <tr>
+            <td colspan="7" style="text-align:center;">
+                Loading...
+            </td>
+        </tr>
+    `;
+
+    try {
+
+        const response = await fetch(adminUdyamUrl, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.status === false) {
+            throw new Error(result.message || 'Unable to load registrations.');
+        }
+
+        table.innerHTML = '';
+
+        const registrations = result.data || [];
+
+        if (registrations.length === 0) {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="7" style="text-align:center;">
+                        No Udyam registrations submitted yet.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        registrations.forEach(registration => {
+
+            const row = document.createElement('tr');
+
+            function addCell(value) {
+                const cell = document.createElement('td');
+                cell.textContent = value || '-';
+                row.appendChild(cell);
+                return cell;
+            }
+
+            addCell(registration.company_name);
+            addCell(registration.udyam_number);
+            addCell(registration.msme_category);
+            addCell(registration.verification_status);
+
+            const certificateCell = document.createElement('td');
+
+            if (registration.certificate_file_path) {
+
+                const link = document.createElement('a');
+
+                link.href = udyamCertificateUrl +
+                    encodeURIComponent(registration.id);
+
+                link.textContent = 'View Certificate';
+                link.target = '_blank';
+                link.rel = 'noopener';
+
+                certificateCell.appendChild(link);
+
+            } else {
+                certificateCell.textContent = 'Not Available';
+            }
+
+            row.appendChild(certificateCell);
+
+            // Move certificate column before status
+            row.insertBefore(certificateCell, row.children[3]);
+
+            addCell(registration.admin_remarks);
+
+            const actionsCell = document.createElement('td');
+
+            if (registration.verification_status !== 'Verified') {
+
+                const verifyButton = document.createElement('button');
+                verifyButton.type = 'button';
+                verifyButton.textContent = 'Verify';
+                verifyButton.className = 'btn btn-primary';
+
+                verifyButton.addEventListener('click', () => {
+                    updateUdyamStatus(registration.id, 'Verified');
+                });
+
+                actionsCell.appendChild(verifyButton);
+            }
+
+            if (registration.verification_status !== 'Rejected') {
+
+                const rejectButton = document.createElement('button');
+                rejectButton.type = 'button';
+                rejectButton.textContent = 'Reject';
+                rejectButton.className = 'btn btn-danger';
+                rejectButton.style.marginLeft = '5px';
+
+                rejectButton.addEventListener('click', () => {
+
+                    const remarks = prompt('Enter reason for rejection:');
+
+                    if (remarks === null || !remarks.trim()) {
+                        alert('Please enter a rejection reason.');
+                        return;
+                    }
+
+                    updateUdyamStatus(
+                        registration.id,
+                        'Rejected',
+                        remarks.trim()
+                    );
+                });
+
+                actionsCell.appendChild(rejectButton);
+            }
+
+            row.appendChild(actionsCell);
+            table.appendChild(row);
+
+        });
+
+        message.textContent = '';
+
+    } catch (error) {
+
+        console.error('Udyam loading error:', error);
+
+        message.textContent = error.message;
+
+        table.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align:center;">
+                    Unable to load Udyam registrations.
+                </td>
+            </tr>
+        `;
+    }
+}
 
 
+// Update Udyam verification status
+
+async function updateUdyamStatus(id, status, remarks = '') {
+
+    const message = document.getElementById('udyam-admin-message');
+
+    const formData = new FormData();
+
+    formData.append('id', id);
+    formData.append('verification_status', status);
+    formData.append('admin_remarks', remarks);
+
+    const csrfInput = document.querySelector(
+        '#udyam-admin-csrf input[type="hidden"]'
+    );
+
+    if (csrfInput) {
+        formData.append(csrfInput.name, csrfInput.value);
+    }
+
+    try {
+
+        const response = await fetch(adminUdyamStatusUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formData,
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.status === false) {
+            throw new Error(result.message || 'Status update failed.');
+        }
+
+        message.textContent = result.message ||
+            'Udyam status updated successfully.';
+
+        await loadUdyamRegistrations();
+
+    } catch (error) {
+
+        console.error('Udyam update error:', error);
+        message.textContent = error.message;
+    }
+}
+
+
+// Refresh Udyam registrations
+// ===============================
+// ADMIN AUDIT LOGS
+// ===============================
+
+async function loadAuditLogs() {
+
+    const table = document.getElementById('admin-audit-logs-table');
+
+    if (!table) return;
+
+    table.innerHTML = `
+        <tr>
+            <td colspan="6" style="text-align:center;">
+                Loading activity logs...
+            </td>
+        </tr>
+    `;
+
+    try {
+
+        const response = await fetch(adminAuditLogsUrl, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.status === false) {
+            throw new Error(result.message || 'Unable to load audit logs.');
+        }
+
+        const logs = result.data || [];
+
+        table.innerHTML = '';
+
+        if (logs.length === 0) {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="6" style="text-align:center;">
+                        No admin activities recorded yet.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        logs.forEach(log => {
+
+            const row = document.createElement('tr');
+
+            const entity = (log.entity_type || '—') +
+                (log.entity_id ? ' #' + log.entity_id : '');
+
+            const date = log.created_at
+                ? new Date(log.created_at.replace(' ', 'T')).toLocaleString('en-IN')
+                : '—';
+
+            const values = [
+                log.admin_name || '—',
+                log.action || '—',
+                entity,
+                log.description || '—',
+                log.ip_address || '—',
+                date
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+
+        console.error('Audit logs error:', error);
+
+        table.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align:center;">
+                    Unable to load activity logs.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+document.getElementById('refresh-udyam')?.addEventListener(
+    'click',
+    loadUdyamRegistrations
+);
+document.getElementById('refresh-audit-logs')?.addEventListener(
+    'click',
+    loadAuditLogs
+);
 // ===============================
 // REFRESH
 // ===============================
@@ -1562,8 +1974,11 @@ document.getElementById('btn-logout')?.addEventListener('click', async function(
 // INITIAL LOAD
 // ===============================
 
-document.addEventListener('DOMContentLoaded', loadApplications);
-
+document.addEventListener('DOMContentLoaded', () => {
+    loadApplications();
+    loadUdyamRegistrations();
+    loadAuditLogs();
+});
 </script>
 
 </body>

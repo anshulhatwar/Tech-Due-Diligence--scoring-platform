@@ -531,13 +531,70 @@ public function certificateVerification()
     // =========================
 
     public function profile()
-    {
-        if (!session()->get('logged_in')) {
-            return redirect()->to(base_url('login'));
-        }
-
-        return view('dashboard/profile', $this->userData());
+{
+    if (!session()->get('logged_in')) {
+        return redirect()->to(base_url('login'));
     }
+
+    $userId = (int) session()->get('user_id');
+
+    $db = \Config\Database::connect();
+
+    // Registration details
+    $user = $db->table('users')
+        ->where('ID', $userId)
+        ->get()
+        ->getRowArray();
+
+    // Existing company profile
+    $company = (new \App\Models\CompanyModel())
+        ->where('user_id', $userId)
+        ->first();
+
+    // Existing profile data gets priority.
+    // Registration data fills only empty fields.
+    $profileData = [
+        'companyName' => $company['name'] ?? '',
+        'founderDetails' => $company['founder_details'] ?? '',
+        'contactEmail' => $company['contact_email'] ?? '',
+        'contactPhone' => $company['contact_phone'] ?? '',
+        'location' => $company['location'] ?? '',
+
+        'website' => $company['website'] ?? '',
+        'industry' => $company['industry'] ?? '',
+        'yearEstablished' => $company['year_established'] ?? '',
+        'teamSize' => $company['team_size'] ?? '',
+        'companyDescription' => $company['company_description'] ?? '',
+        'problemStatement' => $company['problem_statement'] ?? '',
+        'productService' => $company['product_service'] ?? '',
+        'businessModel' => $company['business_model'] ?? '',
+        'usp' => $company['usp'] ?? '',
+        'technologyUsed' => $company['technology_used'] ?? '',
+        'intellectualProperty' => $company['intellectual_property'] ?? '',
+    ];
+
+    // Fill blank fields from registration details only
+    if (empty($profileData['founderDetails'])) {
+        $profileData['founderDetails'] = $user['Name'] ?? '';
+    }
+
+    if (empty($profileData['contactEmail'])) {
+        $profileData['contactEmail'] = $user['Email'] ?? '';
+    }
+
+    if (empty($profileData['contactPhone'])) {
+        $profileData['contactPhone'] = $user['Phone'] ?? '';
+    }
+
+    if (empty($profileData['location'])) {
+        $profileData['location'] = $user['Address'] ?? '';
+    }
+
+    $data = $this->userData();
+    $data['profileData'] = $profileData;
+
+    return view('dashboard/profile', $data);
+}
 
     // =========================
     // DOCUMENTS
@@ -588,6 +645,37 @@ public function certificateVerification()
         }
 
        return view('admin/dashboard', $this->userData());
+    }
+        // =========================
+    // ADMIN AUDIT LOGS API
+    // =========================
+
+    public function adminAuditLogs()
+    {
+        if (
+            !session()->get('logged_in') ||
+            session()->get('role') !== 'Admin'
+        ) {
+            return $this->response->setJSON([
+                'status' => false,
+                'message' => 'Access denied.'
+            ])->setStatusCode(403);
+        }
+
+        $db = \Config\Database::connect();
+
+        $logs = $db->table('admin_audit_logs a')
+            ->select('a.*, u.Name AS admin_name')
+            ->join('users u', 'u.ID = a.admin_user_id', 'left')
+            ->orderBy('a.created_at', 'DESC')
+            ->limit(200)
+            ->get()
+            ->getResultArray();
+
+        return $this->response->setJSON([
+            'status' => true,
+            'data' => $logs
+        ]);
     }
 
     // =========================
@@ -804,21 +892,44 @@ public function certificateVerification()
     // =========================
 
     private function userData(): array
-    {
-        $name = session()->get('name') ?? 'User';
+{
+    $name = session()->get('name') ?? 'User';
 
-        $parts = preg_split('/\s+/', trim($name));
+    $parts = preg_split('/\s+/', trim($name));
 
-        $initials = strtoupper(
-            substr($parts[0] ?? '', 0, 1) .
-            (isset($parts[1]) ? substr($parts[1], 0, 1) : '')
-        );
+    $initials = strtoupper(
+        substr($parts[0] ?? '', 0, 1) .
+        (isset($parts[1]) ? substr($parts[1], 0, 1) : '')
+    );
 
-        return [
-            'userName' => $name,
-            'userInitials' => $initials ?: 'U',
-        ];
+    // Check latest application payment status
+    $isPaid = false;
+    $paymentStatus = 'Unpaid';
+
+    $userId = (int) session()->get('user_id');
+
+    if ($userId > 0) {
+        $application = \Config\Database::connect()
+            ->table('assessment_applications')
+            ->where('user_id', $userId)
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        if ($application) {
+            $paymentStatus = $application['payment_status'] ?? 'Unpaid';
+
+            $isPaid = strtolower((string) $paymentStatus) === 'paid';
+        }
     }
+
+    return [
+        'userName' => $name,
+        'userInitials' => $initials ?: 'U',
+        'isPaid' => $isPaid,
+        'paymentStatus' => $paymentStatus,
+    ];
+}
     
 
     // =========================

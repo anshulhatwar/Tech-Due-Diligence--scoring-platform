@@ -7,6 +7,7 @@ $details = $details ?? [];
 $actionUrl = $actionUrl ?? '';
 $actionLabel = $actionLabel ?? '';
 $footerNote = $footerNote ?? 'Thank you for choosing Credence.';
+$logoCid = $logoCid ?? '';
 ?>
 
 <!DOCTYPE html>
@@ -33,19 +34,26 @@ $footerNote = $footerNote ?? 'Thank you for choosing Credence.';
                        style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;">
 
                     <!-- Header -->
-                    <tr>
-                        <td style="background:#1e40af;padding:28px;text-align:center;">
+<tr>
+    <td style="background:#1e40af;padding:25px;text-align:center;">
 
-                            <h1 style="margin:0;color:#ffffff;font-size:30px;letter-spacing:2px;">
-                                CREDENCE
-                            </h1>
+        <?php if (!empty($logoCid)): ?>
+            <img src="cid:<?= esc($logoCid) ?>"
+                 alt="Credence Logo"
+                 width="180"
+                 style="display:block;margin:0 auto 12px;width:180px;max-width:100%;height:auto;border:0;">
+        <?php else: ?>
+            <h1 style="margin:0;color:#ffffff;font-size:30px;letter-spacing:2px;">
+                CREDENCE
+            </h1>
+        <?php endif; ?>
 
-                            <p style="margin:8px 0 0;color:#dbeafe;font-size:13px;">
-                                Technology Due-Diligence & Trust Score Platform
-                            </p>
+        <p style="margin:8px 0 0;color:#dbeafe;font-size:13px;">
+            Technology Due-Diligence & Trust Score Platform
+        </p>
 
-                        </td>
-                    </tr>
+    </td>
+</tr>
 
                     <!-- Main Content -->
                     <tr>

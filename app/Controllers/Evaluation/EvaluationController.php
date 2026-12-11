@@ -299,6 +299,12 @@ public function submit()
 
             $email->setTo($company['Email']);
             $email->setSubject('Evaluation Completed - Credence');
+            $logoPath = FCPATH . 'images/logo.png';
+$logoCid = '';
+
+if (is_file($logoPath) && $email->attach($logoPath, 'inline')) {
+    $logoCid = $email->setAttachmentCID($logoPath) ?: '';
+}
 
             $email->setMessage(view('emails/template', [
     'title' => 'Evaluation Completed!',
@@ -313,7 +319,8 @@ public function submit()
     ],
     'actionUrl' => base_url('dashboard'),
     'actionLabel' => 'View Dashboard',
-    'footerNote' => 'Your application will proceed to the Credence review stage.'
+    'footerNote' => 'Your application will proceed to the Credence review stage.',
+'logoCid' => $logoCid
 ]));
 
             if (!$email->send()) {
@@ -549,6 +556,12 @@ $shouldNotify = $previousDecision !== $decision;
 
                 $email->setTo($company['Email']);
                 $email->setSubject('Credence Application ' . $decision);
+                $logoPath = FCPATH . 'images/logo.png';
+$logoCid = '';
+
+if (is_file($logoPath) && $email->attach($logoPath, 'inline')) {
+    $logoCid = $email->setAttachmentCID($logoPath) ?: '';
+}
 
                 $email->setMessage(view('emails/template', [
     'title' => 'Credence Application ' . $decision,
@@ -564,9 +577,10 @@ $shouldNotify = $previousDecision !== $decision;
     ] : []),
     'actionUrl' => base_url('dashboard'),
     'actionLabel' => 'View Dashboard',
-    'footerNote' => $decision === 'Approved'
+       'footerNote' => $decision === 'Approved'
         ? 'Congratulations! Your application has been approved. You can access your certificate from the dashboard once it is generated.'
-        : 'Please review the remarks provided above for further information.'
+        : 'Please review the remarks provided above for further information.',
+    'logoCid' => $logoCid
 ]));
 
                 if (!$email->send()) {

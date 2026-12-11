@@ -42,4 +42,46 @@ abstract class BaseController extends Controller
         // Preload any models, libraries, etc, here.
         // $this->session = service('session');
     }
+        /**
+     * Save admin activity in audit logs.
+     */
+    protected function logAdminAction(
+        string $action,
+        ?string $entityType = null,
+        ?int $entityId = null,
+        ?string $description = null
+    ): void {
+
+        // Only Admin actions should be recorded.
+        if (session()->get('role') !== 'Admin') {
+            return;
+        }
+
+        $adminId = session()->get('user_id');
+
+        if (!$adminId) {
+            return;
+        }
+
+        try {
+
+            $auditModel = new \App\Models\AdminAuditLogModel();
+
+            $auditModel->insert([
+                'admin_user_id' => $adminId,
+                'action'         => $action,
+                'entity_type'    => $entityType,
+                'entity_id'      => $entityId,
+                'description'    => $description,
+                'ip_address'     => $this->request->getIPAddress(),
+            ]);
+
+        } catch (\Throwable $e) {
+
+            log_message(
+                'error',
+                'Admin audit log failed: ' . $e->getMessage()
+            );
+        }
+    }
 }
